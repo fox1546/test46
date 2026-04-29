@@ -3,7 +3,8 @@
 
 SpiderSolitaireGame::SpiderSolitaireGame()
     : selectedColumn(-1), selectedCardIndex(-1), isDragging(false),
-      backgroundColor(RGB(0, 128, 64)), gameStarted(false), moves(0) {
+      backgroundColor(RGB(0, 128, 64)), gameStarted(false), moves(0),
+      suitCount(SUIT_1) {
     columns.resize(NUM_COLUMNS);
     foundation.resize(FOUNDATION_SIZE);
 }
@@ -13,9 +14,34 @@ SpiderSolitaireGame::~SpiderSolitaireGame() {
 
 void SpiderSolitaireGame::CreateInitialDeck() {
     stockPile.clear();
-    for (int deck = 0; deck < NUM_DECKS; deck++) {
-        for (int rank = ACE; rank <= KING; rank++) {
-            stockPile.emplace_back(SPADES, static_cast<Rank>(rank), false);
+    
+    int decksPerSuit = 0;
+    std::vector<Suit> usedSuits;
+    
+    switch (suitCount) {
+    case SUIT_1:
+        decksPerSuit = 8;
+        usedSuits.push_back(SPADES);
+        break;
+    case SUIT_2:
+        decksPerSuit = 4;
+        usedSuits.push_back(SPADES);
+        usedSuits.push_back(HEARTS);
+        break;
+    case SUIT_4:
+        decksPerSuit = 2;
+        usedSuits.push_back(SPADES);
+        usedSuits.push_back(HEARTS);
+        usedSuits.push_back(DIAMONDS);
+        usedSuits.push_back(CLUBS);
+        break;
+    }
+    
+    for (size_t s = 0; s < usedSuits.size(); s++) {
+        for (int deck = 0; deck < decksPerSuit; deck++) {
+            for (int rank = ACE; rank <= KING; rank++) {
+                stockPile.emplace_back(usedSuits[s], static_cast<Rank>(rank), false);
+            }
         }
     }
 }
@@ -75,7 +101,22 @@ void SpiderSolitaireGame::DealStockCards() {
 }
 
 bool SpiderSolitaireGame::IsValidMove(const Card& bottomCard, const Card& topCard) {
+    return (topCard.rank == bottomCard.rank - 1);
+}
+
+bool SpiderSolitaireGame::IsValidSequenceMove(const Card& bottomCard, const Card& topCard) {
     return (topCard.rank == bottomCard.rank - 1) && (topCard.suit == bottomCard.suit);
+}
+
+bool SpiderSolitaireGame::IsSameSuitSequence(const std::vector<Card>& sequence) {
+    if (sequence.empty()) return false;
+    
+    Suit suit = sequence[0].suit;
+    for (size_t i = 1; i < sequence.size(); i++) {
+        if (sequence[i].suit != suit) return false;
+        if (sequence[i].rank != sequence[i-1].rank - 1) return false;
+    }
+    return true;
 }
 
 bool SpiderSolitaireGame::CanMoveToColumn(const std::vector<Card>& cards, int targetColumn) {
@@ -99,9 +140,13 @@ bool SpiderSolitaireGame::CanMoveCards(int fromColumn, int startCardIndex) {
     
     if (!col[startCardIndex].faceUp) return false;
 
+    if ((int)col.size() == startCardIndex + 1) {
+        return true;
+    }
+
     for (int i = startCardIndex + 1; i < (int)col.size(); i++) {
         if (!col[i].faceUp) return false;
-        if (!IsValidMove(col[i-1], col[i])) return false;
+        if (!IsValidSequenceMove(col[i-1], col[i])) return false;
     }
 
     return true;
@@ -138,9 +183,10 @@ bool SpiderSolitaireGame::IsSequenceComplete(const std::vector<Card>& sequence) 
     if (sequence[0].rank != KING) return false;
     if (sequence[12].rank != ACE) return false;
 
+    Suit suit = sequence[0].suit;
     for (int i = 0; i < 12; i++) {
         if (sequence[i].rank != sequence[i+1].rank + 1) return false;
-        if (sequence[i].suit != sequence[i+1].suit) return false;
+        if (sequence[i].suit != suit) return false;
     }
 
     return true;
@@ -388,8 +434,8 @@ void SpiderSolitaireGame::Draw(HDC hdc, HWND hWnd) {
         }
     }
 
-    DrawStockPile(hdc);
     DrawFoundation(hdc);
+    DrawStockPile(hdc);
 
     if (isDragging && !draggedCards.empty()) {
         POINT pt;
@@ -405,6 +451,20 @@ void SpiderSolitaireGame::Draw(HDC hdc, HWND hWnd) {
     SetTextColor(hdc, RGB(255, 255, 255));
     SetBkMode(hdc, TRANSPARENT);
     TextOut(hdc, 20, rect.bottom - 30, movesText, (int)wcslen(movesText));
+
+    WCHAR suitText[64];
+    switch (suitCount) {
+    case SUIT_1:
+        wcscpy_s(suitText, L"Suits: 1");
+        break;
+    case SUIT_2:
+        wcscpy_s(suitText, L"Suits: 2");
+        break;
+    case SUIT_4:
+        wcscpy_s(suitText, L"Suits: 4");
+        break;
+    }
+    TextOut(hdc, 120, rect.bottom - 30, suitText, (int)wcslen(suitText));
 }
 
 void SpiderSolitaireGame::DrawCard(HDC hdc, const Card& card, int x, int y) {
@@ -416,12 +476,35 @@ void SpiderSolitaireGame::DrawCard(HDC hdc, const Card& card, int x, int y) {
     
     RoundRect(hdc, x, y, x + CARD_WIDTH, y + CARD_HEIGHT, 5, 5);
 
-    SetTextColor(hdc, RGB(0, 0, 0));
+    COLORREF textColor;
+    const WCHAR* suitStr;
+    switch (card.suit) {
+    case SPADES:
+        textColor = RGB(0, 0, 0);
+        suitStr = L"\x2660";
+        break;
+    case HEARTS:
+        textColor = RGB(255, 0, 0);
+        suitStr = L"\x2665";
+        break;
+    case DIAMONDS:
+        textColor = RGB(255, 0, 0);
+        suitStr = L"\x2666";
+        break;
+    case CLUBS:
+        textColor = RGB(0, 0, 0);
+        suitStr = L"\x2663";
+        break;
+    default:
+        textColor = RGB(0, 0, 0);
+        suitStr = L"\x2660";
+        break;
+    }
+
+    SetTextColor(hdc, textColor);
     SetBkMode(hdc, TRANSPARENT);
 
     WCHAR rankChar[8];
-    const WCHAR* suitStr = L"\x2660";
-
     switch (card.rank) {
     case ACE: wcscpy_s(rankChar, L"A"); break;
     case JACK: wcscpy_s(rankChar, L"J"); break;
@@ -567,16 +650,16 @@ bool SpiderSolitaireGame::HasValidMoves() {
         if (faceUpStart < 0) continue;
 
         for (int startIdx = faceUpStart; startIdx < (int)columns[col].size(); startIdx++) {
-            bool validSequence = true;
-            for (int i = startIdx; i < (int)columns[col].size() - 1; i++) {
-                if (!IsValidMove(columns[col][i], columns[col][i+1])) {
-                    validSequence = false;
-                    break;
+            std::vector<Card> sequence;
+            for (int i = startIdx; i < (int)columns[col].size(); i++) {
+                sequence.push_back(columns[col][i]);
+            }
+
+            if (startIdx < (int)columns[col].size() - 1) {
+                if (!IsSameSuitSequence(sequence)) {
+                    continue;
                 }
             }
-            if (!validSequence) continue;
-
-            std::vector<Card> sequence(columns[col].begin() + startIdx, columns[col].end());
 
             for (int targetCol = 0; targetCol < NUM_COLUMNS; targetCol++) {
                 if (targetCol == col) continue;

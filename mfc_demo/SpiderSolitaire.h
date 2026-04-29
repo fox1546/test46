@@ -3,7 +3,10 @@
 #include "framework.h"
 
 enum Suit {
-    SPADES = 0
+    SPADES = 0,
+    HEARTS = 1,
+    DIAMONDS = 2,
+    CLUBS = 3
 };
 
 enum Rank {
@@ -20,6 +23,12 @@ enum Rank {
     JACK = 11,
     QUEEN = 12,
     KING = 13
+};
+
+enum SuitCount {
+    SUIT_1 = 1,
+    SUIT_2 = 2,
+    SUIT_4 = 4
 };
 
 struct Card {
@@ -42,21 +51,23 @@ struct Card {
 class SpiderSolitaireGame {
 public:
     static const int NUM_COLUMNS = 10;
-    static const int NUM_DECKS = 8;
-    static const int CARDS_PER_DECK = 13;
-    static const int TOTAL_CARDS = NUM_DECKS * CARDS_PER_DECK;
+    static const int TOTAL_DECKS = 8;
+    static const int CARDS_PER_DECK = 52;
+    static const int CARDS_PER_SUIT = 13;
     static const int FOUNDATION_SIZE = 8;
 
     static const int CARD_WIDTH = 71;
     static const int CARD_HEIGHT = 96;
-    static const int COLUMN_SPACING = 80;
+    static const int COLUMN_SPACING = 75;
     static const int FACE_DOWN_OFFSET = 15;
     static const int FACE_UP_OFFSET = 30;
-    static const int STOCK_PILE_X = 700;
-    static const int STOCK_PILE_Y = 500;
-    static const int FOUNDATION_X = 700;
+    
+    static const int FOUNDATION_X = 780;
     static const int FOUNDATION_Y = 20;
-    static const int FOUNDATION_SPACING = 85;
+    static const int FOUNDATION_SPACING = 105;
+    
+    static const int STOCK_PILE_X = 780;
+    static const int STOCK_PILE_Y = 450;
 
 private:
     std::vector<std::vector<Card>> columns;
@@ -72,6 +83,7 @@ private:
     COLORREF backgroundColor;
     bool gameStarted;
     int moves;
+    SuitCount suitCount;
 
 public:
     SpiderSolitaireGame();
@@ -109,6 +121,8 @@ public:
     bool IsGameStarted() const { return gameStarted; }
     void SetBackgroundColor(COLORREF color) { backgroundColor = color; }
     COLORREF GetBackgroundColor() const { return backgroundColor; }
+    void SetSuitCount(SuitCount count) { suitCount = count; }
+    SuitCount GetSuitCount() const { return suitCount; }
 
     RECT GetCardRect(int column, int cardIndex);
     int GetColumnAtPosition(int x, int y);
@@ -118,5 +132,7 @@ public:
 private:
     void CreateInitialDeck();
     bool IsValidMove(const Card& bottomCard, const Card& topCard);
+    bool IsValidSequenceMove(const Card& bottomCard, const Card& topCard);
+    bool IsSameSuitSequence(const std::vector<Card>& sequence);
     int CountFaceUpCards(int column);
 };

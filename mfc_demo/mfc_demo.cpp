@@ -182,6 +182,49 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 
             case IDM_GAME_CONFIG:
                 {
+                    int suitResult = MessageBox(hWnd, 
+                        L"Select number of suits:\n\n"
+                        L"   Yes    = 1 suit (Easy)\n"
+                        L"   No     = 2 suits (Medium)\n"
+                        L"   Cancel = 4 suits (Hard)",
+                        L"Game Configuration - Suits", 
+                        MB_YESNOCANCEL | MB_ICONQUESTION);
+                    
+                    if (suitResult != IDCANCEL) {
+                        SuitCount newSuitCount;
+                        if (suitResult == IDYES) {
+                            newSuitCount = SUIT_1;
+                        } else {
+                            newSuitCount = SUIT_2;
+                        }
+                        
+                        if (newSuitCount != g_game.GetSuitCount()) {
+                            g_game.SetSuitCount(newSuitCount);
+                            if (g_game.IsGameStarted()) {
+                                int restartResult = MessageBox(hWnd,
+                                    L"Suit count changed. Restart game with new settings?",
+                                    L"Restart Game",
+                                    MB_YESNO | MB_ICONQUESTION);
+                                if (restartResult == IDYES) {
+                                    g_game.InitializeGame();
+                                }
+                            }
+                        }
+                    } else {
+                        if (g_game.GetSuitCount() != SUIT_4) {
+                            g_game.SetSuitCount(SUIT_4);
+                            if (g_game.IsGameStarted()) {
+                                int restartResult = MessageBox(hWnd,
+                                    L"Suit count changed to 4. Restart game with new settings?",
+                                    L"Restart Game",
+                                    MB_YESNO | MB_ICONQUESTION);
+                                if (restartResult == IDYES) {
+                                    g_game.InitializeGame();
+                                }
+                            }
+                        }
+                    }
+
                     CHOOSECOLOR cc;
                     static COLORREF acrCustClr[16];
 

@@ -202,7 +202,7 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 
             case IDM_GAME_HINT:
                 {
-                    MessageBox(hWnd, L"提示功能待实现", L"提示", MB_OK | MB_ICONINFORMATION);
+                    MessageBox(hWnd, L"Hint feature coming soon", L"Hint", MB_OK | MB_ICONINFORMATION);
                 }
                 break;
 

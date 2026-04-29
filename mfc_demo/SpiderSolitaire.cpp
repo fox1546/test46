@@ -152,7 +152,7 @@ bool SpiderSolitaireGame::TryAutoMoveToFoundation(int column) {
     const auto& col = columns[column];
     if (col.size() < 13) return false;
 
-    int startIdx = col.size() - 13;
+    int startIdx = (int)col.size() - 13;
     std::vector<Card> sequence(col.begin() + startIdx, col.end());
 
     if (!IsSequenceComplete(sequence)) return false;
@@ -308,7 +308,7 @@ void SpiderSolitaireGame::OnLButtonUp(HWND hWnd, int x, int y) {
     InvalidateRect(hWnd, NULL, TRUE);
 
     if (IsGameWon()) {
-        MessageBox(hWnd, L"恭喜！你赢了！", L"游戏结束", MB_OK | MB_ICONINFORMATION);
+        MessageBox(hWnd, L"Congratulations! You won!", L"Game Over", MB_OK | MB_ICONINFORMATION);
     }
 }
 
@@ -338,10 +338,10 @@ void SpiderSolitaireGame::Draw(HDC hdc, HWND hWnd) {
         HFONT hFont = CreateFont(36, 0, 0, 0, FW_BOLD, FALSE, FALSE, FALSE,
                                  DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
                                  CLIP_DEFAULT_PRECIS, DEFAULT_QUALITY,
-                                 DEFAULT_PITCH | FF_DONTCARE, L"宋体");
+                                 DEFAULT_PITCH | FF_DONTCARE, L"Arial");
         HFONT hOldFont = (HFONT)SelectObject(hdc, hFont);
         
-        DrawText(hdc, L"蜘蛛纸牌", -1, &textRect, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+        DrawText(hdc, L"Spider Solitaire", -1, &textRect, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
         
         SelectObject(hdc, hOldFont);
         DeleteObject(hFont);
@@ -350,9 +350,9 @@ void SpiderSolitaireGame::Draw(HDC hdc, HWND hWnd) {
         hFont = CreateFont(18, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
                           DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
                           CLIP_DEFAULT_PRECIS, DEFAULT_QUALITY,
-                          DEFAULT_PITCH | FF_DONTCARE, L"宋体");
+                          DEFAULT_PITCH | FF_DONTCARE, L"Arial");
         hOldFont = (HFONT)SelectObject(hdc, hFont);
-        DrawText(hdc, L"点击\"游戏->开始游戏\"开始", -1, &textRect, DT_CENTER | DT_TOP | DT_SINGLELINE);
+        DrawText(hdc, L"Click \"Game -> Start Game\" to begin", -1, &textRect, DT_CENTER | DT_TOP | DT_SINGLELINE);
         SelectObject(hdc, hOldFont);
         DeleteObject(hFont);
         return;
@@ -401,7 +401,7 @@ void SpiderSolitaireGame::Draw(HDC hdc, HWND hWnd) {
     }
 
     WCHAR movesText[64];
-    swprintf_s(movesText, L"步数: %d", moves);
+    swprintf_s(movesText, L"Moves: %d", moves);
     SetTextColor(hdc, RGB(255, 255, 255));
     SetBkMode(hdc, TRANSPARENT);
     TextOut(hdc, 20, rect.bottom - 30, movesText, (int)wcslen(movesText));

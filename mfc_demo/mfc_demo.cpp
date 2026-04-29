@@ -3,19 +3,27 @@
 
 #include "framework.h"
 #include "mfc_demo.h"
+#include "SpiderSolitaire.h"
 
 #define MAX_LOADSTRING 100
 
-// 全局变量:
-HINSTANCE hInst;                                // 当前实例
-WCHAR szTitle[MAX_LOADSTRING];                  // 标题栏文本
-WCHAR szWindowClass[MAX_LOADSTRING];            // 主窗口类名
+HINSTANCE hInst;
+WCHAR szTitle[MAX_LOADSTRING];
+WCHAR szWindowClass[MAX_LOADSTRING];
 
-// 此代码模块中包含的函数的前向声明:
+SpiderSolitaireGame g_game;
+HBITMAP g_hbmBuffer = NULL;
+HDC g_hdcBuffer = NULL;
+int g_bufferWidth = 0;
+int g_bufferHeight = 0;
+
 ATOM                MyRegisterClass(HINSTANCE hInstance);
 BOOL                InitInstance(HINSTANCE, int);
 LRESULT CALLBACK    WndProc(HWND, UINT, WPARAM, LPARAM);
 INT_PTR CALLBACK    About(HWND, UINT, WPARAM, LPARAM);
+
+void CreateDoubleBuffer(HWND hWnd);
+void DeleteDoubleBuffer();
 
 int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
                      _In_opt_ HINSTANCE hPrevInstance,
@@ -25,14 +33,10 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
     UNREFERENCED_PARAMETER(hPrevInstance);
     UNREFERENCED_PARAMETER(lpCmdLine);
 
-    // TODO: 在此处放置代码。
-
-    // 初始化全局字符串
     LoadStringW(hInstance, IDS_APP_TITLE, szTitle, MAX_LOADSTRING);
     LoadStringW(hInstance, IDC_MFCDEMO, szWindowClass, MAX_LOADSTRING);
     MyRegisterClass(hInstance);
 
-    // 执行应用程序初始化:
     if (!InitInstance (hInstance, nCmdShow))
     {
         return FALSE;
@@ -42,7 +46,6 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
 
     MSG msg;
 
-    // 主消息循环:
     while (GetMessage(&msg, nullptr, 0, 0))
     {
         if (!TranslateAccelerator(msg.hwnd, hAccelTable, &msg))
@@ -52,16 +55,11 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
         }
     }
 
+    DeleteDoubleBuffer();
+
     return (int) msg.wParam;
 }
 
-
-
-//
-//  函数: MyRegisterClass()
-//
-//  目标: 注册窗口类。
-//
 ATOM MyRegisterClass(HINSTANCE hInstance)
 {
     WNDCLASSEXW wcex;
@@ -75,7 +73,7 @@ ATOM MyRegisterClass(HINSTANCE hInstance)
     wcex.hInstance      = hInstance;
     wcex.hIcon          = LoadIcon(hInstance, MAKEINTRESOURCE(IDI_MFCDEMO));
     wcex.hCursor        = LoadCursor(nullptr, IDC_ARROW);
-    wcex.hbrBackground  = (HBRUSH)(COLOR_WINDOW+1);
+    wcex.hbrBackground  = NULL;
     wcex.lpszMenuName   = MAKEINTRESOURCEW(IDC_MFCDEMO);
     wcex.lpszClassName  = szWindowClass;
     wcex.hIconSm        = LoadIcon(wcex.hInstance, MAKEINTRESOURCE(IDI_SMALL));
@@ -83,22 +81,12 @@ ATOM MyRegisterClass(HINSTANCE hInstance)
     return RegisterClassExW(&wcex);
 }
 
-//
-//   函数: InitInstance(HINSTANCE, int)
-//
-//   目标: 保存实例句柄并创建主窗口
-//
-//   注释:
-//
-//        在此函数中，我们在全局变量中保存实例句柄并
-//        创建和显示主程序窗口。
-//
 BOOL InitInstance(HINSTANCE hInstance, int nCmdShow)
 {
-   hInst = hInstance; // 将实例句柄存储在全局变量中
+   hInst = hInstance;
 
    HWND hWnd = CreateWindowW(szWindowClass, szTitle, WS_OVERLAPPEDWINDOW,
-      CW_USEDEFAULT, 0, CW_USEDEFAULT, 0, nullptr, nullptr, hInstance, nullptr);
+      CW_USEDEFAULT, 0, 1000, 700, nullptr, nullptr, hInstance, nullptr);
 
    if (!hWnd)
    {
@@ -111,55 +99,209 @@ BOOL InitInstance(HINSTANCE hInstance, int nCmdShow)
    return TRUE;
 }
 
-//
-//  函数: WndProc(HWND, UINT, WPARAM, LPARAM)
-//
-//  目标: 处理主窗口的消息。
-//
-//  WM_COMMAND  - 处理应用程序菜单
-//  WM_PAINT    - 绘制主窗口
-//  WM_DESTROY  - 发送退出消息并返回
-//
-//
+void CreateDoubleBuffer(HWND hWnd)
+{
+    RECT rect;
+    GetClientRect(hWnd, &rect);
+
+    int width = rect.right - rect.left;
+    int height = rect.bottom - rect.top;
+
+    if (g_hbmBuffer != NULL && width == g_bufferWidth && height == g_bufferHeight)
+    {
+        return;
+    }
+
+    DeleteDoubleBuffer();
+
+    HDC hdc = GetDC(hWnd);
+    g_hdcBuffer = CreateCompatibleDC(hdc);
+    g_hbmBuffer = CreateCompatibleBitmap(hdc, width, height);
+    SelectObject(g_hdcBuffer, g_hbmBuffer);
+
+    g_bufferWidth = width;
+    g_bufferHeight = height;
+
+    ReleaseDC(hWnd, hdc);
+}
+
+void DeleteDoubleBuffer()
+{
+    if (g_hbmBuffer != NULL)
+    {
+        DeleteObject(g_hbmBuffer);
+        g_hbmBuffer = NULL;
+    }
+    if (g_hdcBuffer != NULL)
+    {
+        DeleteDC(g_hdcBuffer);
+        g_hdcBuffer = NULL;
+    }
+    g_bufferWidth = 0;
+    g_bufferHeight = 0;
+}
+
 LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 {
     switch (message)
     {
+    case WM_CREATE:
+        {
+            RECT rect;
+            GetClientRect(hWnd, &rect);
+            CreateDoubleBuffer(hWnd);
+        }
+        break;
+
+    case WM_SIZE:
+        {
+            CreateDoubleBuffer(hWnd);
+        }
+        break;
+
     case WM_COMMAND:
         {
             int wmId = LOWORD(wParam);
-            // 分析菜单选择:
             switch (wmId)
             {
             case IDM_ABOUT:
                 DialogBox(hInst, MAKEINTRESOURCE(IDD_ABOUTBOX), hWnd, About);
                 break;
+
             case IDM_EXIT:
                 DestroyWindow(hWnd);
                 break;
+
+            case IDM_GAME_START:
+            case IDM_GAME_NEW_DEAL:
+                {
+                    g_game.InitializeGame();
+                    InvalidateRect(hWnd, NULL, TRUE);
+                }
+                break;
+
+            case IDM_GAME_CONFIG:
+                {
+                    CHOOSECOLOR cc;
+                    static COLORREF acrCustClr[16];
+
+                    ZeroMemory(&cc, sizeof(cc));
+                    cc.lStructSize = sizeof(cc);
+                    cc.hwndOwner = hWnd;
+                    cc.lpCustColors = (LPDWORD)acrCustClr;
+                    cc.rgbResult = g_game.GetBackgroundColor();
+                    cc.Flags = CC_FULLOPEN | CC_RGBINIT;
+
+                    if (ChooseColor(&cc) == TRUE)
+                    {
+                        g_game.SetBackgroundColor(cc.rgbResult);
+                        InvalidateRect(hWnd, NULL, TRUE);
+                    }
+                }
+                break;
+
+            case IDM_GAME_HINT:
+                {
+                    MessageBox(hWnd, L"提示功能待实现", L"提示", MB_OK | MB_ICONINFORMATION);
+                }
+                break;
+
             default:
                 return DefWindowProc(hWnd, message, wParam, lParam);
             }
         }
         break;
+
     case WM_PAINT:
         {
             PAINTSTRUCT ps;
             HDC hdc = BeginPaint(hWnd, &ps);
-            // TODO: 在此处添加使用 hdc 的任何绘图代码...
+
+            CreateDoubleBuffer(hWnd);
+
+            RECT rect;
+            GetClientRect(hWnd, &rect);
+            HBRUSH hBrush = CreateSolidBrush(g_game.GetBackgroundColor());
+            FillRect(g_hdcBuffer, &rect, hBrush);
+            DeleteObject(hBrush);
+
+            g_game.Draw(g_hdcBuffer, hWnd);
+
+            BitBlt(hdc, ps.rcPaint.left, ps.rcPaint.top,
+                   ps.rcPaint.right - ps.rcPaint.left,
+                   ps.rcPaint.bottom - ps.rcPaint.top,
+                   g_hdcBuffer, ps.rcPaint.left, ps.rcPaint.top, SRCCOPY);
+
             EndPaint(hWnd, &ps);
         }
         break;
+
+    case WM_ERASEBKGND:
+        {
+            return (LRESULT)1;
+        }
+        break;
+
+    case WM_LBUTTONDOWN:
+        {
+            int x = LOWORD(lParam);
+            int y = HIWORD(lParam);
+            g_game.OnLButtonDown(hWnd, x, y);
+            InvalidateRect(hWnd, NULL, TRUE);
+        }
+        break;
+
+    case WM_LBUTTONUP:
+        {
+            int x = LOWORD(lParam);
+            int y = HIWORD(lParam);
+            g_game.OnLButtonUp(hWnd, x, y);
+        }
+        break;
+
+    case WM_MOUSEMOVE:
+        {
+            int x = LOWORD(lParam);
+            int y = HIWORD(lParam);
+            g_game.OnMouseMove(hWnd, x, y);
+            if (wParam & MK_LBUTTON)
+            {
+                InvalidateRect(hWnd, NULL, TRUE);
+            }
+        }
+        break;
+
+    case WM_SETCURSOR:
+        {
+            if (g_game.IsGameStarted() && (LOWORD(lParam) == HTCLIENT))
+            {
+                POINT pt;
+                GetCursorPos(&pt);
+                HWND hWndCursor = WindowFromPoint(pt);
+                if (hWndCursor == hWnd)
+                {
+                    ScreenToClient(hWnd, &pt);
+                    if (g_game.IsInStockPile(pt.x, pt.y) && !g_game.CanDealMore())
+                    {
+                        SetCursor(LoadCursor(NULL, IDC_NO));
+                        return TRUE;
+                    }
+                }
+            }
+        }
+        break;
+
     case WM_DESTROY:
+        DeleteDoubleBuffer();
         PostQuitMessage(0);
         break;
+
     default:
         return DefWindowProc(hWnd, message, wParam, lParam);
     }
     return 0;
 }
 
-// “关于”框的消息处理程序。
 INT_PTR CALLBACK About(HWND hDlg, UINT message, WPARAM wParam, LPARAM lParam)
 {
     UNREFERENCED_PARAMETER(lParam);
